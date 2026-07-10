@@ -1,0 +1,288 @@
+You are building a subscription-based educational platform called Waseet. The current codebase has a per-course pricing model (`price` field on Course) that must be replaced with a 3-month subscription plan system.
+
+Follow these 4 skill repositories strictly for ALL design and engineering decisions:
+
+1. **Taste Skill v2** — `C:\Users\hsnsh\Downloads\taste-skill-main\taste-skill-main`
+   - DESIGN_VARIANCE=8, MOTION_INTENSITY=6, VISUAL_DENSITY=4
+   - Banned: Lucide/FontAwesome icons, Inter/Roboto/Open Sans fonts, 1px solid borders, shadow-md/shadow-lg, symmetrical 3-column grids, ease-in-out transitions, em-dashes, decorative text strips
+   - Use inline SVGs only, system-ui font stack
+
+2. **UI/UX Pro Max v2.6.2** — `C:\Users\hsnsh\Downloads\ui-ux-pro-max-skill-main\ui-ux-pro-max-skill-main`
+   - Indigo primary (#4F46E5), slate backgrounds, teal accents
+   - Educational platform palette from `src/ui-ux-pro-max/data/colors.csv` row 9
+   - Angular v22+ best practices from `src/ui-ux-pro-max/data/stacks/angular.csv`
+
+3. **PonyTail v4.8.4** — `C:\Users\hsnsh\Downloads\ponytail-main\ponytail-main`
+   - 7-rung ladder: YAGNI → reuse → stdlib → native → deps → one-line → minimum
+   - "Lazy senior dev" anti-over-engineering approach
+   - Runtime mode: full
+
+4. **Claude Skills** — `C:\Users\hsnsh\Downloads\claude-skills-main\claude-skills-main`
+   - `CLAUDE.md` conventions for project context and handoff
+
+## Architecture
+
+| Layer        | Stack                                           |
+|-------------|------------------------------------------------|
+| Backend      | NestJS monorepo (`apps/admin` port 5000, `apps/student` port 5001) |
+| Database     | PostgreSQL via Prisma 7 + Neon adapter         |
+| Auth         | Passport.js + JWT (HS256, 7d) + bcrypt         |
+| Cache        | Redis 7.x via ioredis                          |
+| WebSocket    | Socket.IO with Redis adapter                   |
+| Admin UI     | Angular v22 standalone + Tailwind v4           |
+| Student UI   | Angular v22 standalone + Tailwind v4           |
+
+## Business Model Change
+
+**FROM** (current): Per-course pricing — each Course has a `price` field, students buy individual courses.
+
+**TO** (target): Subscription-based — students purchase 3-month subscription plans that grant access to all courses during the active period.
+
+## What to Build
+
+### Backend (NestJS)
+
+#### 1. Prisma Schema — Add 2 new models
+
+```prisma
+model SubscriptionPlan {
+  id           String   @id @default(uuid())
+  name         String   // e.g. "3-Month Plan"
+  durationDays Int      // 90
+  price        Float    // e.g. 29.99
+  currency     String   @default("USD")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id                String   @id @default(uuid())
+  userId            String   @map("user_id")
+  planId            String   @map("plan_id")
+  startDate         DateTime @default(now()) @map("start_date")
+  endDate           DateTime @map("end_date")       // startDate + 90 days
+  status            String   @default("active")     // active | expired | cancelled
+  paymentReference  String?  @map("payment_reference")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan   SubscriptionPlan  @relation(fields: [planId], references: [id])
+
+  @@unique([userId, planId])
+  @@map("subscriptions")
+}
+```
+
+Update the `User` model to add a relation:
+```prisma
+subscriptions Subscription[]
+```
+
+**Remove** the `price` field from the `Course` model.
+
+#### 2. Create a new library `libs/subscriptions/src/`
+
+```
+libs/subscriptions/src/
+  subscription-plans.controller.ts  — CRUD for subscription plans (admin only)
+  subscription-plans.service.ts
+  subscriptions.controller.ts       — Student subscription management
+  subscriptions.service.ts
+  subscription.module.ts
+  dto/
+    create-plan.dto.ts
+    update-plan.dto.ts
+    purchase-subscription.dto.ts
+```
+
+**subscription-plans.controller.ts** (Admin, guarded by JwtAuthGuard + Roles('admin')):
+- GET /v1/admin/subscription-plans — list all plans
+- POST /v1/admin/subscription-plans — create a plan
+- PATCH /v1/admin/subscription-plans/:id — update a plan
+- DELETE /v1/admin/subscription-plans/:id — soft-delete (set active=false)
+
+**subscriptions.controller.ts** (Student, guarded by JwtAuthGuard):
+- GET /v1/student/subscriptions — current user's subscriptions
+- POST /v1/student/subscriptions/purchase — purchase a plan (creates subscription, sets endDate = now + durationDays)
+- GET /v1/student/subscriptions/active — check if user has an active subscription (returns { active: boolean, endDate?: string })
+
+#### 3. Modify enrollment logic
+
+Add a guard `ActiveSubscriptionGuard` that checks the user has an active (non-expired) subscription before allowing enrollment:
+- Add `@UseGuards(JwtAuthGuard, ActiveSubscriptionGuard)` to POST /v1/student/enrollments
+- If no active subscription, return 403 with message "Active subscription required"
+
+The backend root module at `apps/admin/src/app.module.ts` and `apps/student/src/app.module.ts` may need updates. Keep the NestJS monorepo structure intact: backend apps import from `@app/subscriptions` etc.
+
+### Admin Frontend (Angular v22)
+
+#### 1. New route: `/subscription-plans`
+
+Add to `admin/src/app/app.routes.ts` as a lazy-loaded route:
+```ts
+{ path: 'subscription-plans', loadComponent: () => import('./pages/subscription-plans/subscription-plans.component') }
+```
+
+Add a "Subscription Plans" nav link in the sidebar under "Main" (between Courses and Users).
+
+#### 2. New page: `subscription-plans.component.ts`
+
+- Page header: "Subscription Plans" with subtitle "Manage pricing and plans"
+- Card list showing each plan: name, price, duration (formatted as "3 months"), status badge (Active/Inactive)
+- Each card has: Edit button, Toggle active/inactive button
+- "Add plan" button in header opens a modal
+- Edit/Add uses a modal or inline form with fields: name, price, duration (in days), currency
+- Modal uses the existing `.modal-overlay` and `.card` classes from global `styles.css`
+- Empty state when no plans exist
+
+#### 3. Modify course form (`course-form.html`)
+
+Remove the "Price" field entirely — courses are no longer sold individually.
+
+#### 4. Modify course list
+
+Remove price column from the table in `course-list.html`.
+
+#### 5. Update models
+
+Remove `price` from `course.model.ts` (Course, CreateCourseDto, UpdateCourseDto).
+Add new model file `subscription.model.ts`:
+```ts
+export interface SubscriptionPlan {
+  id: string;
+  name: string;
+  durationDays: number;
+  price: number;
+  currency: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface Subscription {
+  id: string;
+  userId: string;
+  planId: string;
+  startDate: string;
+  endDate: string;
+  status: 'active' | 'expired' | 'cancelled';
+  paymentReference?: string;
+  plan?: SubscriptionPlan;
+}
+```
+Export from `models/index.ts`.
+
+#### 6. New services
+
+`admin/src/app/services/subscription-plans.service.ts` with methods:
+- `findAll(): Promise<SubscriptionPlan[]>`
+- `create(data): Promise<SubscriptionPlan>`
+- `update(id, data): Promise<SubscriptionPlan>`
+- `remove(id): Promise<void>`
+
+### Student Frontend (Angular v22)
+
+**Note**: The student frontend is at `C:\Users\hsnsh\OneDrive\Desktop\waseet\student\` and uses the same Angular v22 + Tailwind v4 setup.
+
+#### 1. New route `/plans`
+
+- Shows available subscription plans (GET /v1/student/subscription-plans)
+- Card layout: plan name, price, duration, "Subscribe" button
+- Active subscription indicator if user already subscribed
+
+#### 2. Modify enrollment flow
+
+- Before showing "Enroll" button on a course, check if user has active subscription
+- If no active subscription, show "Subscribe to access all courses" CTA linking to /plans
+- If active, show "Enroll" as before
+
+#### 3. Add subscription status to dashboard
+
+- Show subscription status card: plan name, end date, days remaining
+- If expired, show "Renew" button
+
+## Design Constraints (All Frontends)
+
+- Use the global `styles.css` design system from the admin project as reference for all CSS custom properties
+- No inline styles except for dynamic values
+- Use `style` attribute for dynamic inline styles only (e.g., `[style.background]="var(--color-primary)"`)
+- All icons must be inline SVGs (no icon libraries per Taste Skill)
+- Follow the existing `.sidebar`, `.sidebar-link`, `.btn`, `.card`, `.badge`, `.modal-overlay` class patterns
+- All new classes must go in global `styles.css`, not component-scoped stylesheets (to avoid view encapsulation issues)
+- Use Angular signals for state management
+- Use `@if`/`@for` control flow syntax (not `*ngIf`/`*ngFor`)
+- Use `OnPush` change detection (default in v22)
+- Zero TypeScript errors in production build
+
+## What to Verify
+
+1. Production build passes with `ng build --configuration production` on both admin and student
+2. Backend compiles with `npx nest build`
+3. All existing tests pass (if any)
+4. Prisma migration generates successfully with `npx prisma migrate dev`
+
+## Files to Create
+
+**Backend** (in `C:\Users\hsnsh\OneDrive\Desktop\waseet\backend`):
+- `libs/subscriptions/src/subscription-plans.controller.ts`
+- `libs/subscriptions/src/subscription-plans.service.ts`
+- `libs/subscriptions/src/subscriptions.controller.ts`
+- `libs/subscriptions/src/subscriptions.service.ts`
+- `libs/subscriptions/src/subscription.module.ts`
+- `libs/subscriptions/src/dto/create-plan.dto.ts`
+- `libs/subscriptions/src/dto/update-plan.dto.ts`
+- `libs/subscriptions/src/dto/purchase-subscription.dto.ts`
+- `libs/subscriptions/src/index.ts`
+
+**Admin Frontend** (in `C:\Users\hsnsh\OneDrive\Desktop\waseet\admin`):
+- `src/app/pages/subscription-plans/subscription-plans.ts`
+- `src/app/pages/subscription-plans/subscription-plans.html`
+- `src/app/services/subscription-plans.service.ts`
+- `src/app/models/subscription.model.ts`
+
+**Student Frontend** (in `C:\Users\hsnsh\OneDrive\Desktop\waseet\student`):
+- (Add plan page and modify existing components as described)
+
+## Files to Modify
+
+**Backend**:
+- `prisma/schema.prisma` — add SubscriptionPlan + Subscription models, add subscriptions relation to User, remove `price` from Course
+- `apps/admin/src/app.module.ts` — import SubscriptionsModule
+- `apps/student/src/app.module.ts` — import SubscriptionsModule, add ActiveSubscriptionGuard
+- `libs/enrollments/src/` — add ActiveSubscriptionGuard to enrollment controller
+
+**Admin Frontend**:
+- `src/app/app.routes.ts` — add subscription-plans route
+- `src/app/layout/sidebar.ts` — add "Subscription Plans" nav item
+- `src/app/models/course.model.ts` — remove `price`
+- `src/app/models/index.ts` — export subscription models
+- `src/app/pages/courses/course-form.ts` — remove price field
+- `src/app/pages/courses/course-form.html` — remove price input
+- `src/app/pages/courses/course-list.html` — remove price column
+- `src/styles.css` — if needed, add any new component classes for subscription plans UI
+
+**Student Frontend**:
+- Add/modify components as described above
+
+## Additional Notes
+
+- The subscription check should happen at enrollment time: if no active subscription exists, the API returns 403, and the UI shows the subscribe CTA
+- There is NO payment integration — the `paymentReference` field on Subscription is optional and can be filled manually via admin UI for now
+- A subscription is "active" if status='active' AND endDate > now()
+- The 3-month duration is configurable per plan via `durationDays`
+- You can seed one default plan ("3-Month Access", $29.99, 90 days) in the seed script
+
+## Workflow
+
+1. Start with the Prisma schema changes and migration
+2. Build the backend subscription lib (services + controllers)
+3. Add the ActiveSubscriptionGuard to enrollment flow
+4. Update admin frontend (models, routes, sidebar, new subscription-plans page, remove price from courses)
+5. Update student frontend (plans page, enrollment flow changes)
+6. Build and verify everything compiles
+7. Run `npx prisma migrate dev` to verify migration
