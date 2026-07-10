@@ -1,0 +1,62 @@
+<div class="page-header">
+  <div>
+    <h1>الحسابات المصرفية</h1>
+    <p>{{ accounts().length }} حساب</p>
+  </div>
+  <button type="button" class="btn btn-primary btn-sm" (click)="openNew()">
+    <span [innerHTML]="plusIcon"></span>
+    حساب جديد
+  </button>
+</div>
+
+@if (loading()) {
+  <div class="space-y-2">
+    @for (_ of [1,2,3]; track _) {
+      <div class="skeleton h-14"></div>
+    }
+  </div>
+} @else if (accounts().length === 0) {
+  <div class="empty-state">
+    <span [innerHTML]="icon"></span>
+    <h3>لا توجد حسابات مصرفية بعد</h3>
+    <p>أضف حساباً مصرفياً ليتمكن الطلاب من إرسال المدفوعات إليه.</p>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>البنك</th>
+          <th>صاحب الحساب</th>
+          <th>رقم الحساب</th>
+          <th>الحالة</th>
+          <th class="hidden md:table-cell">تاريخ الإضافة</th>
+          <th class="text-end">الإجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (acc of accounts(); track acc.id) {
+          <tr>
+            <td class="text-[var(--color-text)] font-medium">{{ acc.bankName }}</td>
+            <td>{{ acc.accountHolder }}</td>
+            <td class="font-mono text-xs">{{ acc.accountNumber }}</td>
+            <td>
+              <span class="badge" [class.badge-success]="acc.active" [class.badge-neutral]="!acc.active">
+                {{ acc.active ? 'نشط' : 'غير نشط' }}
+              </span>
+            </td>
+            <td class="hidden md:table-cell text-[var(--color-text-tertiary)] text-xs">{{ acc.createdAt | date }}</td>
+            <td class="text-end">
+              <button type="button" (click)="openEdit(acc)" class="link text-xs me-3">تعديل</button>
+              <button type="button" (click)="deleteAccount(acc.id)" class="link text-xs text-[var(--color-danger)] hover:text-[var(--color-danger)]">حذف</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (showForm()) {
+  <app-bank-account-form (saved)="onSaved($event)" (dismissed)="closeForm()" />
+}

@@ -1,0 +1,171 @@
+<div class="page-header">
+  <div>
+    <div class="flex items-center gap-2 text-sm text-[var(--color-text-tertiary)] mb-1">
+      <a routerLink="/courses" class="link">الدورات</a>
+      <span [innerHTML]="chevronIcon"></span>
+      <span>{{ isEdit() ? 'تعديل' : 'جديد' }}</span>
+    </div>
+    <h1>{{ isEdit() ? 'تعديل الدورة' : 'دورة جديدة' }}</h1>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="flex items-center gap-2 rounded-lg bg-[var(--color-danger-subtle)] border border-[var(--color-danger)]/20 px-4 py-3 mb-4">
+    <span class="text-[var(--color-danger)] shrink-0" [innerHTML]="alertIcon"></span>
+    <span class="text-[var(--color-danger)] text-sm">{{ error() }}</span>
+  </div>
+}
+
+<form (ngSubmit)="submit()" class="max-w-2xl space-y-6">
+  <!-- Basic info -->
+  <div class="card p-6 space-y-5">
+    <h2 class="text-base font-semibold text-[var(--color-text)]">معلومات الدورة</h2>
+
+    <div>
+      <label for="title" class="label">العنوان <span class="text-[var(--color-danger)]">*</span></label>
+      <input id="title" type="text" required [(ngModel)]="title" name="title" class="input" placeholder="مثال: مقدمة في الجبر" />
+    </div>
+
+    <div>
+      <label for="subtitle" class="label">العنوان الفرعي</label>
+      <input id="subtitle" type="text" [(ngModel)]="subtitle" name="subtitle" class="input" placeholder="وصف قصير للدورة" />
+    </div>
+
+    <div>
+      <label for="description" class="label">الوصف</label>
+      <textarea id="description" [(ngModel)]="description" name="description" rows="5" class="input resize-none" placeholder="وصف الدورة..."></textarea>
+    </div>
+
+    <div>
+      <label for="thumbnail" class="label">رابط الصورة المصغرة</label>
+      <input id="thumbnail" type="url" [(ngModel)]="thumbnailUrl" name="thumbnailUrl" class="input" placeholder="https://example.com/thumbnail.jpg" />
+    </div>
+
+    <label class="flex items-center gap-2.5 cursor-pointer">
+      <input type="checkbox" [(ngModel)]="published" name="published" class="w-4 h-4 rounded border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-primary)] focus:ring-[var(--color-primary)]" />
+      <span class="text-sm text-[var(--color-text-secondary)]">منشور</span>
+    </label>
+  </div>
+
+  <!-- Category -->
+  <div class="card p-6 space-y-5">
+    <h2 class="text-base font-semibold text-[var(--color-text)]">التصنيف</h2>
+
+    <div>
+      <label for="categoryId" class="label">التصنيف الرئيسي</label>
+      <select id="categoryId" [(ngModel)]="selectedCategoryId" name="categoryId" class="input" (change)="onCategoryChange()">
+        <option value="">-- اختر التصنيف --</option>
+        @for (cat of categories(); track cat.id) {
+          <option [value]="cat.id">{{ cat.name }}</option>
+        }
+      </select>
+    </div>
+
+    @if (subcategories().length > 0) {
+      <div>
+        <label for="subcategoryId" class="label">التصنيف الفرعي</label>
+        <select id="subcategoryId" [(ngModel)]="selectedSubcategoryId" name="subcategoryId" class="input" (change)="onSubcategoryChange()">
+          <option value="">-- اختر التصنيف الفرعي --</option>
+          @for (sub of subcategories(); track sub.id) {
+            <option [value]="sub.id">{{ sub.name }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    @if (subjects().length > 0) {
+      <div>
+        <label for="subjectId" class="label">المادة</label>
+        <select id="subjectId" [(ngModel)]="selectedSubjectId" name="subjectId" class="input">
+          <option value="">-- اختر المادة --</option>
+          @for (subj of subjects(); track subj.id) {
+            <option [value]="subj.id">{{ subj.name }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+
+  <!-- Level -->
+  <div class="card p-6 space-y-5">
+    <h2 class="text-base font-semibold text-[var(--color-text)]">المستوى</h2>
+
+    <div>
+      <label for="levelId" class="label">المستوى</label>
+      <select id="levelId" [(ngModel)]="selectedLevelId" name="levelId" class="input" (change)="onLevelChange()">
+        <option value="">-- اختر المستوى --</option>
+        @for (l of levels(); track l.id) {
+          <option [value]="l.id">{{ l.name }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <!-- Grade -->
+  <div class="card p-6 space-y-5">
+    <h2 class="text-base font-semibold text-[var(--color-text)]">الصف الدراسي</h2>
+
+    <div>
+      <label for="gradeId" class="label">الصف</label>
+      <select id="gradeId" [(ngModel)]="selectedGradeId" name="gradeId" class="input" (change)="onGradeChange()">
+        <option value="">-- اختر الصف --</option>
+        @for (g of grades(); track g.id) {
+          <option [value]="g.id">{{ g.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="gradeSubjectId" class="label">المادة</label>
+      <select id="gradeSubjectId" [(ngModel)]="selectedGradeSubjectId" name="gradeSubjectId" class="input">
+        <option value="">-- اختر المادة --</option>
+        @for (s of gradeSubjects(); track s.id) {
+          <option [value]="s.id">{{ s.name }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <!-- Objectives -->
+  <div class="card p-6 space-y-4">
+    <h2 class="text-base font-semibold text-[var(--color-text)]">أهداف الدورة</h2>
+    <p class="text-xs text-[var(--color-text-tertiary)]">أضف 4 أهداف على الأقل (ماذا سيتعلم الطالب؟)</p>
+
+    <div class="flex items-center gap-2">
+      <input type="text" [(ngModel)]="newObjective" name="newObjective" class="input flex-1" placeholder="مثال: فهم أساسيات الجبر" (keydown.enter)="$event.preventDefault(); addObjective()" />
+      <button type="button" (click)="addObjective()" class="btn btn-primary btn-sm shrink-0">
+        <span [innerHTML]="plusIcon"></span>
+        إضافة
+      </button>
+    </div>
+
+    @if (objectives().length > 0) {
+      <div class="space-y-2">
+        @for (obj of objectives(); track $index) {
+          <div class="flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2.5">
+            <span class="text-[var(--color-text-tertiary)]" [innerHTML]="gripIcon"></span>
+            <span class="flex-1 text-sm text-[var(--color-text)]">{{ obj.text }}</span>
+            <button type="button" (click)="removeObjective($index)" class="btn btn-ghost btn-sm p-1 text-[var(--color-text-tertiary)] hover:text-[var(--color-danger)]">
+              <span [innerHTML]="xIcon"></span>
+            </button>
+          </div>
+        }
+      </div>
+    }
+
+    @if (objectives().length < 4) {
+      <p class="text-xs text-[var(--color-warning)]">يجب إضافة {{ 4 - objectives().length }} أهداف إضافية</p>
+    }
+  </div>
+
+  <!-- Actions -->
+  <div class="flex items-center gap-3">
+    <button type="submit" [disabled]="saving() || objectives().length < 4" class="btn btn-primary">
+      @if (saving()) {
+        <span class="animate-spin" [innerHTML]="spinnerIcon"></span>
+      }
+      {{ saving() ? 'جارٍ الحفظ' : 'حفظ الدورة' }}
+    </button>
+    <a routerLink="/courses" class="btn btn-ghost">إلغاء</a>
+  </div>
+</form>

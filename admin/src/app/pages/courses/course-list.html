@@ -1,0 +1,74 @@
+<div class="page-header">
+  <div>
+    <h1>الدورات</h1>
+    <p>إجمالي {{ courses().length }} دورة</p>
+  </div>
+  <a routerLink="/courses/new" class="btn btn-primary btn-sm">
+    <span [innerHTML]="plusIcon"></span>
+    دورة جديدة
+  </a>
+</div>
+
+<div class="filter-bar">
+  <div class="search-wrap">
+    <span [innerHTML]="searchIcon"></span>
+    <input
+      type="text"
+      class="input"
+      placeholder="بحث عن دورات..."
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+    />
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="space-y-2">
+    @for (_ of [1,2,3]; track _) {
+      <div class="skeleton h-14"></div>
+    }
+  </div>
+} @else if (filtered().length === 0) {
+  <div class="empty-state">
+    <span [innerHTML]="bookIcon"></span>
+    <h3>{{ search() ? 'لا توجد دورات مطابقة' : 'لا توجد دورات بعد' }}</h3>
+    <p>{{ search() ? 'حاول استخدام مصطلح بحث مختلف.' : 'أنشئ أول دورة للبدء.' }}</p>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>العنوان</th>
+          <th class="hidden sm:table-cell">التصنيف</th>
+          <th class="hidden md:table-cell">المستوى</th>
+          <th class="hidden md:table-cell">الصف</th>
+          <th class="hidden md:table-cell">المادة</th>
+          <th>الحالة</th>
+          <th class="text-end">الإجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (course of filtered(); track course.id) {
+          <tr>
+            <td class="text-[var(--color-text)] font-medium">{{ course.title }}</td>
+            <td class="hidden sm:table-cell">{{ course.category?.name || '–' }}</td>
+            <td class="hidden md:table-cell">{{ course.level?.name || '–' }}</td>
+            <td class="hidden md:table-cell">{{ course.grade?.name || '–' }}</td>
+            <td class="hidden md:table-cell">{{ course.gradeSubject?.name || '–' }}</td>
+            <td>
+              <span class="badge" [class.badge-success]="course.published" [class.badge-neutral]="!course.published">
+                {{ course.published ? 'منشور' : 'مسودة' }}
+              </span>
+            </td>
+            <td class="text-end">
+              <a [routerLink]="['/courses', course.id]" class="link text-xs me-2">تعديل</a>
+              <a [routerLink]="['/courses', course.id, 'curriculum']" class="link text-xs me-2">المنهج</a>
+              <button type="button" (click)="deleteCourse(course.id)" class="link text-xs text-[var(--color-danger)] hover:text-[var(--color-danger)]">حذف</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

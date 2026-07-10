@@ -1,0 +1,67 @@
+<div class="page-header">
+  <div>
+    <h1>المستخدمون</h1>
+    <p>إجمالي {{ users().length }} مستخدم</p>
+  </div>
+  <button type="button" class="btn btn-primary btn-sm" (click)="openNew()">
+    <span [innerHTML]="plusIcon"></span>
+    مستخدم جديد
+  </button>
+</div>
+
+<div class="filter-bar">
+  <div class="search-wrap">
+    <span [innerHTML]="searchIcon"></span>
+    <input type="text" class="input" placeholder="بحث عن مستخدمين..." [ngModel]="search()" (ngModelChange)="search.set($event)" />
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="space-y-2">
+    @for (_ of [1,2,3]; track _) {
+      <div class="skeleton h-14"></div>
+    }
+  </div>
+} @else if (filtered().length === 0) {
+  <div class="empty-state">
+    <span [innerHTML]="usersIcon"></span>
+    <h3>{{ search() ? 'لا توجد نتائج مطابقة' : 'لا يوجد مستخدمون' }}</h3>
+    <p>{{ search() ? 'حاول استخدام مصطلح بحث مختلف.' : 'سيظهر المستخدمون هنا بعد تسجيلهم.' }}</p>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>البريد الإلكتروني</th>
+          <th class="hidden sm:table-cell">الاسم</th>
+          <th>الدور</th>
+          <th class="hidden md:table-cell">تاريخ الانضمام</th>
+          <th class="text-end">الإجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of filtered(); track user.id) {
+          <tr class="cursor-pointer" [routerLink]="['/users', user.id]">
+            <td class="text-[var(--color-text)] font-medium">{{ user.email }}</td>
+            <td class="hidden sm:table-cell">{{ user.fullName || '–' }}</td>
+            <td>
+              <span class="badge" [class.badge-primary]="user.role === 'admin'" [class.badge-neutral]="user.role !== 'admin'">
+                {{ roleLabel(user) }}
+              </span>
+            </td>
+            <td class="hidden md:table-cell text-[var(--color-text-tertiary)] text-xs">{{ user.createdAt | date }}</td>
+            <td class="text-end">
+              <button type="button" (click)="$event.stopPropagation(); openEdit(user)" class="link text-xs me-3">تعديل</button>
+              <button type="button" (click)="$event.stopPropagation(); deleteUser(user.id)" class="link text-xs text-[var(--color-danger)] hover:text-[var(--color-danger)]">حذف</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (showForm()) {
+  <app-user-form (saved)="onSaved($event)" (dismissed)="closeForm()" />
+}

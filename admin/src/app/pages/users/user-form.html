@@ -1,0 +1,54 @@
+<div class="modal-backdrop" (click)="dismiss()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>{{ editId ? 'تعديل المستخدم' : 'مستخدم جديد' }}</h2>
+      <button type="button" class="modal-close" (click)="dismiss()" [innerHTML]="closeIcon"></button>
+    </div>
+
+    @if (error()) {
+      <div class="flex items-center gap-2 rounded-lg bg-[var(--color-danger-subtle)] border border-[var(--color-danger)]/20 px-4 py-3 mb-4">
+        <span class="text-[var(--color-danger)] shrink-0" [innerHTML]="alertIcon"></span>
+        <span class="text-[var(--color-danger)] text-sm">{{ error() }}</span>
+      </div>
+    }
+
+    <form (ngSubmit)="submit()">
+      <div class="space-y-4">
+        <div>
+          <label for="uEmail" class="label">البريد الإلكتروني <span class="text-[var(--color-danger)]">*</span></label>
+          <input id="uEmail" type="email" required [(ngModel)]="email" name="email" class="input" placeholder="user@example.com" />
+        </div>
+
+        @if (!editId) {
+          <div>
+            <label for="uPassword" class="label">كلمة المرور <span class="text-[var(--color-danger)]">*</span></label>
+            <input id="uPassword" type="password" required minlength="8" [(ngModel)]="password" name="password" class="input" placeholder="8 أحرف كحد أدنى" />
+          </div>
+        }
+
+        <div>
+          <label for="uName" class="label">الاسم الكامل</label>
+          <input id="uName" type="text" [(ngModel)]="fullName" name="fullName" class="input" placeholder="مثال: أحمد محمد" />
+        </div>
+
+        <div>
+          <label for="uRole" class="label">الدور</label>
+          <select id="uRole" [(ngModel)]="role" name="role" class="input">
+            <option value="student">طالب</option>
+            <option value="admin">مشرف</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 pt-5">
+        <button type="submit" [disabled]="saving()" class="btn btn-primary">
+          @if (saving()) {
+            <span class="animate-spin" [innerHTML]="spinnerIcon"></span>
+          }
+          {{ saving() ? 'جارٍ الحفظ' : 'حفظ' }}
+        </button>
+        <button type="button" class="btn btn-ghost" (click)="dismiss()">إلغاء</button>
+      </div>
+    </form>
+  </div>
+</div>

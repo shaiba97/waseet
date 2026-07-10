@@ -1,0 +1,75 @@
+<div class="page-header">
+  <div>
+    <h1>التسجيلات</h1>
+    <p>{{ filtered().length }} تسجيل</p>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div class="flex items-center gap-1 rounded-lg bg-[var(--color-surface-2)] p-0.5">
+    @for (opt of ['all', 'active', 'completed', 'dropped']; track opt) {
+      <button
+        type="button"
+        class="px-3 py-1.5 text-xs font-medium rounded-md transition-[background,color] duration-150"
+        [style.background]="statusFilter() === opt ? 'var(--color-primary)' : 'transparent'"
+        [style.color]="statusFilter() === opt ? '#fff' : 'var(--color-text-tertiary)'"
+        (click)="setFilter(opt)"
+      >
+        {{ filterLabel(opt) }}
+      </button>
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="space-y-2">
+    @for (_ of [1,2,3]; track _) {
+      <div class="skeleton h-14"></div>
+    }
+  </div>
+} @else if (filtered().length === 0) {
+  <div class="empty-state">
+    <span [innerHTML]="checkIcon"></span>
+    <h3>لا توجد تسجيلات</h3>
+    <p>ستظهر التسجيلات بعد تسجيل الطلاب في الدورات.</p>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>الطالب</th>
+          <th>الدورة</th>
+          <th>الحالة</th>
+          <th class="hidden md:table-cell">تاريخ التسجيل</th>
+          <th class="text-end">الإجراءات</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (enrollment of filtered(); track enrollment.id) {
+          <tr>
+            <td class="text-[var(--color-text)] font-medium">{{ enrollment.users?.email || enrollment.user_id }}</td>
+            <td class="text-[var(--color-text)]">{{ enrollment.courses?.title || enrollment.course_id }}</td>
+            <td>
+              <span class="badge" [class]="statusBadge(enrollment.status)">{{ filterLabel(enrollment.status) }}</span>
+            </td>
+            <td class="hidden md:table-cell text-[var(--color-text-tertiary)] text-xs">{{ enrollment.enrolled_at | date }}</td>
+            <td class="text-right">
+              <div class="flex items-center justify-end gap-1">
+                @if (enrollment.status !== 'active') {
+                  <button type="button" (click)="updateStatus(enrollment.id, 'active')" class="btn btn-sm text-xs text-[var(--color-success)] hover:bg-[var(--color-success-subtle)]">تنشيط</button>
+                }
+                @if (enrollment.status !== 'completed') {
+                  <button type="button" (click)="updateStatus(enrollment.id, 'completed')" class="btn btn-sm text-xs text-[var(--color-primary-hover)] hover:bg-[var(--color-primary-subtle)]">إكمال</button>
+                }
+                @if (enrollment.status !== 'dropped') {
+                  <button type="button" (click)="updateStatus(enrollment.id, 'dropped')" class="btn btn-sm text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-subtle)]">إلغاء</button>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

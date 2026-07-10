@@ -1,0 +1,205 @@
+<div class="mb-6">
+  <a routerLink="/users" class="inline-flex items-center gap-1.5 text-sm text-[var(--color-text-tertiary)] hover:text-[var(--color-text)] transition-[color] duration-150 no-underline">
+    <span [innerHTML]="backIcon"></span>
+    العودة إلى المستخدمين
+  </a>
+</div>
+
+@if (loading()) {
+  <div class="flex items-center justify-center py-20">
+    <span class="animate-spin text-[var(--color-text-tertiary)]" [innerHTML]="spinnerIcon"></span>
+  </div>
+} @else { @let u = user();
+  <div class="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] p-6 mb-6">
+    <div class="flex items-center gap-4">
+      <div class="w-14 h-14 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-white text-xl font-bold shrink-0">
+        {{ userInitial() }}
+      </div>
+      <div class="flex-1 min-w-0">
+        <h1 class="text-lg font-semibold text-[var(--color-text)]">{{ u?.fullName || '–' }}</h1>
+        <div class="flex items-center gap-3 mt-1 text-sm text-[var(--color-text-secondary)]">
+          <span class="flex items-center gap-1.5">
+            <span [innerHTML]="mailIcon"></span>
+            {{ u?.email }}
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span [innerHTML]="calendarIcon"></span>
+            {{ u?.createdAt | date }}
+          </span>
+        </div>
+      </div>
+      <div>
+        <span class="badge" [class.badge-primary]="u?.role === 'admin'" [class.badge-neutral]="u?.role !== 'admin'">
+          {{ roleLabel() }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-1 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] p-1 mb-6 overflow-x-auto">
+    @for (t of tabs(); track t.id) {
+      <button
+        type="button"
+        class="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-all duration-150 shrink-0"
+        [style.background]="tab() === t.id ? 'var(--color-surface-2)' : 'transparent'"
+        [style.color]="tab() === t.id ? 'var(--color-text)' : 'var(--color-text-tertiary)'"
+        (click)="tab.set(t.id)"
+      >
+        <span [innerHTML]="t.icon"></span>
+        {{ t.label }}
+      </button>
+    }
+  </div>
+
+  @if (tab() === 'enrollments') {
+    <div class="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+      <div class="flex items-center justify-between px-6 pt-5 pb-3">
+        <h2 class="text-sm font-semibold text-[var(--color-text)]">التسجيلات ({{ enrollments().length }})</h2>
+      </div>
+      @if (enrollments().length === 0) {
+        <div class="px-6 pb-5 text-sm text-[var(--color-text-tertiary)]">لا توجد تسجيلات</div>
+      } @else {
+        <div class="overflow-hidden">
+          <table class="w-full">
+            <thead>
+              <tr>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">الدورة</th>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">الحالة</th>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)] hidden md:table-cell">تاريخ التسجيل</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of enrollments(); track e.id) {
+                <tr class="border-b border-[var(--color-border)] last:border-b-0">
+                  <td class="px-6 py-3 text-sm text-[var(--color-text)]">{{ e.course?.title || e.courseId }}</td>
+                  <td class="px-6 py-3">
+                    <span class="badge" [class]="statusBadge(e.status)">{{ statusLabel(e.status) }}</span>
+                  </td>
+                  <td class="px-6 py-3 text-sm text-[var(--color-text-tertiary)] hidden md:table-cell">{{ e.enrolledAt | date }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab() === 'performances') {
+    <div class="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] p-6">
+      <h2 class="text-sm font-semibold text-[var(--color-text)] mb-4">الأداء في الدورات</h2>
+      @if (coursesWithProgress.length === 0) {
+        <p class="text-sm text-[var(--color-text-tertiary)]">لا توجد بيانات أداء</p>
+      } @else {
+        <div class="space-y-4">
+          @for (course of coursesWithProgress; track course.id) {
+            @let cp = courseProgress(course.id);
+            <div class="rounded-lg bg-[var(--color-surface-2)] p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-sm font-medium text-[var(--color-text)]">{{ course.title }}</span>
+                <span class="text-xs text-[var(--color-text-tertiary)]">{{ cp.completed }} / {{ cp.total }} درس</span>
+              </div>
+              <div class="h-2 rounded-full bg-[var(--color-surface-3)] overflow-hidden">
+                <div
+                  class="h-full rounded-full transition-all duration-500"
+                  [style.width.%]="cp.percentage"
+                  [style.background]="'var(--color-accent)'"
+                ></div>
+              </div>
+              <div class="mt-1 text-end text-xs text-[var(--color-text-tertiary)]">
+                {{ cp.percentage }}%
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab() === 'subscriptions') {
+    <div class="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+      <div class="flex items-center justify-between px-6 pt-5 pb-3">
+        <h2 class="text-sm font-semibold text-[var(--color-text)]">الاشتراكات ({{ subscriptions().length }})</h2>
+      </div>
+      @if (subscriptions().length === 0) {
+        <div class="px-6 pb-5 text-sm text-[var(--color-text-tertiary)]">لا توجد اشتراكات</div>
+      } @else {
+        <div class="overflow-hidden">
+          <table class="w-full">
+            <thead>
+              <tr>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">الخطة</th>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">الحالة</th>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)] hidden md:table-cell">تاريخ البداية</th>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)] hidden md:table-cell">تاريخ النهاية</th>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)] hidden lg:table-cell">مرجع الدفع</th>
+                <th class="text-start text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider px-6 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">الإيصال</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of subscriptions(); track s.id) {
+                <tr class="border-b border-[var(--color-border)] last:border-b-0">
+                  <td class="px-6 py-3 text-sm text-[var(--color-text)]">{{ s.plan?.name || s.planId }}</td>
+                  <td class="px-6 py-3">
+                    <span class="badge" [class]="statusBadge(s.status)">{{ statusLabel(s.status) }}</span>
+                    @if (s.status === 'cancelled' && s.rejectionReason) {
+                      <p class="text-xs text-[var(--color-danger)] mt-1">{{ s.rejectionReason }}</p>
+                    }
+                  </td>
+                  <td class="px-6 py-3 text-sm text-[var(--color-text-tertiary)] hidden md:table-cell">{{ s.startDate | date }}</td>
+                  <td class="px-6 py-3 text-sm text-[var(--color-text-tertiary)] hidden md:table-cell">{{ s.endDate | date }}</td>
+                  <td class="px-6 py-3 text-sm text-[var(--color-text-tertiary)] hidden lg:table-cell">{{ s.paymentReference || '–' }}</td>
+                  <td class="px-6 py-3">
+                    @if (s.paymentReceipt) {
+                      <button type="button" (click)="showReceipt(s.paymentReceipt)" class="link text-xs">عرض الإيصال</button>
+                    } @else {
+                      <span class="text-[var(--color-text-tertiary)]">–</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  @if (receiptUrl()) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="closeReceipt()">
+      <div class="relative max-w-lg w-full bg-[var(--color-surface)] rounded-xl shadow-2xl overflow-hidden" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)]">
+          <h2 class="text-sm font-semibold">الإيصال</h2>
+          <button type="button" (click)="closeReceipt()" class="btn btn-ghost btn-sm p-1 leading-none text-lg">&times;</button>
+        </div>
+        <div class="p-4">
+          <img [src]="receiptUrl()" alt="إيصال الدفع" class="w-full rounded-lg" />
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (tab() === 'personal') {
+    <div class="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] p-6">
+      <h2 class="text-sm font-semibold text-[var(--color-text)] mb-4">المعلومات الشخصية</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">الاسم الكامل</p>
+          <p class="text-sm text-[var(--color-text)]">{{ u?.fullName || '–' }}</p>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">البريد الإلكتروني</p>
+          <p class="text-sm text-[var(--color-text)]">{{ u?.email }}</p>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">الدور</p>
+          <p class="text-sm text-[var(--color-text)]">{{ roleLabel() }}</p>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">تاريخ الانضمام</p>
+          <p class="text-sm text-[var(--color-text)]">{{ u?.createdAt | date }}</p>
+        </div>
+      </div>
+    </div>
+  }
+}

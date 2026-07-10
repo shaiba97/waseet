@@ -1,0 +1,131 @@
+<div class="page-header">
+  <div>
+    <h1>لوحة التحكم</h1>
+    <p>نظرة عامة على المنصة التعليمية</p>
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="grid grid-cols-4 gap-4 mb-8">
+    @for (_ of [1,2,3,4]; track _) {
+      <div class="skeleton h-28"></div>
+    }
+  </div>
+} @else {
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+    <div class="stat-card">
+      <p class="stat-label">الدورات</p>
+      <p class="stat-value">{{ stats().courses }}</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">الدروس</p>
+      <p class="stat-value">{{ stats().lessons }}</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">الطلاب</p>
+      <p class="stat-value">{{ stats().users }}</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">التسجيلات</p>
+      <p class="stat-value">{{ stats().enrollments }}</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">النشطة</p>
+      <p class="stat-value">{{ stats().activeEnrollments }}</p>
+    </div>
+  </div>
+
+  <div class="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] p-5 mb-6">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="text-[var(--color-accent)]" [innerHTML]="trendingIcon"></span>
+      <h2 class="text-sm font-semibold text-[var(--color-text)]">ملخص الإيرادات</h2>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+      <div>
+        <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">إجمالي الإيرادات</p>
+        <p class="text-lg font-bold text-[var(--color-text)]">{{ (revenue()?.totalRevenue ?? 0) | number:'1.2-2' }} $</p>
+        @if (sdgRate()) {
+          <p class="text-xs text-[var(--color-text-tertiary)] mt-0.5">{{ ((revenue()?.totalRevenue ?? 0) * sdgRate()) | number:'1.2-2' }} ج.س.</p>
+        }
+      </div>
+      <div>
+        <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">هذا الشهر</p>
+        <p class="text-lg font-bold text-[var(--color-text)]">{{ (revenue()?.monthRevenue ?? 0) | number:'1.2-2' }} $</p>
+        @if (sdgRate()) {
+          <p class="text-xs text-[var(--color-text-tertiary)] mt-0.5">{{ ((revenue()?.monthRevenue ?? 0) * sdgRate()) | number:'1.2-2' }} ج.س.</p>
+        }
+      </div>
+      <div>
+        <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">اشتراكات نشطة</p>
+        <p class="text-lg font-bold text-[var(--color-text)]">{{ revenue()?.activeSubscriptions ?? 0 }}</p>
+      </div>
+      <div>
+        <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">معلقة</p>
+        <p class="text-lg font-bold text-[var(--color-text)]">{{ revenue()?.pendingSubscriptions ?? 0 }}</p>
+      </div>
+      <div>
+        <p class="text-xs font-semibold text-[var(--color-text-tertiary)] uppercase tracking-wider mb-1">طلبات إلغاء</p>
+        <p class="text-lg font-bold text-[var(--color-text)]">{{ revenue()?.cancellationRequests ?? 0 }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
+        <h2 class="text-sm font-semibold text-[var(--color-text)]">آخر الدورات</h2>
+        <a routerLink="/courses" class="link link-primary text-xs">عرض الكل</a>
+      </div>
+      @if (recentCourses().length === 0) {
+        <div class="empty-state">
+          <h3>لا توجد دورات بعد</h3>
+          <p>أنشئ أول دورة للبدء.</p>
+        </div>
+      } @else {
+        <div class="divide-y divide-[var(--color-border)]">
+          @for (course of recentCourses(); track course.id) {
+            <a [routerLink]="['/courses', course.id]" class="flex items-center justify-between px-5 py-3 hover:bg-[rgba(255,255,255,0.02)] transition-[background] duration-150">
+              <span class="text-sm text-[var(--color-text)]">{{ course.title }}</span>
+              <span class="badge" [class.badge-success]="course.published" [class.badge-neutral]="!course.published">{{ course.published ? 'منشور' : 'مسودة' }}</span>
+            </a>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)]">
+        <h2 class="text-sm font-semibold text-[var(--color-text)]">إجراءات سريعة</h2>
+      </div>
+      <div class="p-5 space-y-2">
+        <a routerLink="/courses/new" class="flex items-center gap-3 p-3 rounded-lg hover:bg-[var(--color-surface-2)] transition-[background] duration-150">
+          <div class="w-9 h-9 rounded-lg bg-[var(--color-primary-subtle)] flex items-center justify-center shrink-0">
+            <span class="text-[var(--color-primary-hover)]" [innerHTML]="plusIcon"></span>
+          </div>
+          <div>
+            <p class="text-sm font-medium text-[var(--color-text)]">دورة جديدة</p>
+            <p class="text-xs text-[var(--color-text-tertiary)]">إنشاء دورة جديدة</p>
+          </div>
+        </a>
+        <a routerLink="/users" class="flex items-center gap-3 p-3 rounded-lg hover:bg-[var(--color-surface-2)] transition-[background] duration-150">
+          <div class="w-9 h-9 rounded-lg bg-[var(--color-accent-subtle)] flex items-center justify-center shrink-0">
+            <span class="text-[var(--color-accent)]" [innerHTML]="usersIcon"></span>
+          </div>
+          <div>
+            <p class="text-sm font-medium text-[var(--color-text)]">إدارة المستخدمين</p>
+            <p class="text-xs text-[var(--color-text-tertiary)]">عرض وإدارة مستخدمي المنصة</p>
+          </div>
+        </a>
+        <a routerLink="/enrollments" class="flex items-center gap-3 p-3 rounded-lg hover:bg-[var(--color-surface-2)] transition-[background] duration-150">
+          <div class="w-9 h-9 rounded-lg bg-[var(--color-warning-subtle)] flex items-center justify-center shrink-0">
+            <span class="text-[var(--color-warning)]" [innerHTML]="checkIcon"></span>
+          </div>
+          <div>
+            <p class="text-sm font-medium text-[var(--color-text)]">التسجيلات</p>
+            <p class="text-xs text-[var(--color-text-tertiary)]">مراجعة تسجيلات الطلاب</p>
+          </div>
+        </a>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,106 @@
+<div class="page-header">
+  <div>
+    <h1>خطط الاشتراك</h1>
+    <p>إدارة الأسعار والخطط</p>
+  </div>
+  <button type="button" (click)="openNew()" class="btn btn-primary btn-sm">
+    <span [innerHTML]="plusIcon"></span>
+    إضافة خطة
+  </button>
+</div>
+
+@if (loading()) {
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    @for (_ of [1,2,3]; track _) {
+      <div class="skeleton h-40"></div>
+    }
+  </div>
+} @else if (plans().length === 0) {
+  <div class="empty-state">
+    <h3>لا توجد خطط بعد</h3>
+    <p>أنشئ أول خطة اشتراك للبدء.</p>
+  </div>
+} @else {
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    @for (plan of plans(); track plan.id) {
+      <div class="card p-5 flex flex-col">
+        <div class="flex items-start justify-between mb-3">
+          <div>
+            <p class="text-[var(--color-text)] font-semibold text-sm">{{ plan.name }}</p>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="text-[var(--color-text-tertiary)] text-xs">{{ plan.durationDays }} يوم</span>
+              <span class="text-[var(--color-text-tertiary)] text-xs">·</span>
+              <span class="text-[var(--color-text)] font-medium text-sm">{{ plan.price | number:'1.2-2' }} $</span>
+              @let dp = dualPrice(plan);
+              @if (dp) {
+                <span class="text-[var(--color-text-tertiary)] text-xs">·</span>
+                <span class="text-[var(--color-text-tertiary)] text-xs">{{ dp.sdg }}</span>
+              }
+            </div>
+          </div>
+          <span class="badge" [class.badge-success]="plan.active" [class.badge-neutral]="!plan.active">
+            {{ plan.active ? 'نشط' : 'غير نشط' }}
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2 mt-auto pt-3 border-t border-[var(--color-border)]">
+          <button type="button" (click)="openEdit(plan)" class="btn btn-ghost btn-sm text-xs">
+            <span [innerHTML]="pencilIcon"></span>
+            تعديل
+          </button>
+          <button type="button" (click)="toggleActive(plan)" class="btn btn-ghost btn-sm text-xs">
+            <span [innerHTML]="plan.active ? toggleOff : toggleOn"></span>
+            {{ plan.active ? 'إلغاء التنشيط' : 'تنشيط' }}
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (showModal()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.5);">
+    <div class="card p-6 w-full max-w-md">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-[var(--color-text)] text-base font-semibold">{{ editId() ? 'تعديل الخطة' : 'خطة جديدة' }}</h2>
+        <button type="button" (click)="closeModal()" class="btn btn-ghost btn-sm">
+          <span [innerHTML]="xIcon"></span>
+        </button>
+      </div>
+
+      @if (error()) {
+        <div class="flex items-center gap-2 rounded-lg bg-[var(--color-danger-subtle)] border border-[var(--color-danger)]/20 px-4 py-3 mb-4">
+          <span class="text-[var(--color-danger)] shrink-0" [innerHTML]="alertIcon"></span>
+          <span class="text-[var(--color-danger)] text-sm">{{ error() }}</span>
+        </div>
+      }
+
+      <form (ngSubmit)="save()" class="flex flex-col gap-4">
+        <div>
+          <label for="planName" class="label">اسم الخطة</label>
+          <input id="planName" type="text" required [(ngModel)]="formName" name="planName" class="input" placeholder="مثال: وصول 3 أشهر" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="planDuration" class="label">المدة (أيام)</label>
+            <input id="planDuration" type="number" min="1" required [(ngModel)]="formDuration" name="planDuration" class="input" />
+          </div>
+          <div>
+            <label for="planPrice" class="label">السعر ($)</label>
+            <input id="planPrice" type="number" step="0.01" min="0" required [(ngModel)]="formPrice" name="planPrice" class="input" />
+          </div>
+        </div>
+
+        <p class="text-xs text-[var(--color-text-tertiary)]">سيتم عرض السعر بالدولار والجنيه السوداني حسب سعر الصرف الحالي</p>
+
+        <div class="flex items-center gap-3 pt-2">
+          <button type="submit" [disabled]="saving()" class="btn btn-primary">
+            {{ saving() ? 'جارٍ الحفظ' : 'حفظ الخطة' }}
+          </button>
+          <button type="button" (click)="closeModal()" class="btn btn-ghost">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

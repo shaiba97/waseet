@@ -1,0 +1,200 @@
+<div class="page-header">
+  <div>
+    <h1>الطلبات المعلقة</h1>
+    <p>{{ pending().length + cancellationRequests().length }} في انتظار المراجعة</p>
+  </div>
+</div>
+
+<div class="flex items-center gap-1 mb-4 bg-[var(--color-surface-2)] rounded-xl p-1 max-w-xs">
+  <button type="button" (click)="activeTab.set('pending')" class="flex-1 px-4 py-2 text-sm font-medium rounded-lg transition-all duration-[var(--transition-fast)]"
+    [class.bg-[var(--color-surface)]!text-[var(--color-text)]!shadow-sm]="activeTab() === 'pending'"
+    [class.text-[var(--color-text-tertiary)]!hover:text-[var(--color-text)]!]="activeTab() !== 'pending'">
+    طلبات اشتراك ({{ pending().length }})
+  </button>
+  <button type="button" (click)="activeTab.set('cancellations')" class="flex-1 px-4 py-2 text-sm font-medium rounded-lg transition-all duration-[var(--transition-fast)]"
+    [class.bg-[var(--color-surface)]!text-[var(--color-text)]!shadow-sm]="activeTab() === 'cancellations'"
+    [class.text-[var(--color-text-tertiary)]!hover:text-[var(--color-text)]!]="activeTab() !== 'cancellations'">
+    طلبات إلغاء ({{ cancellationRequests().length }})
+  </button>
+</div>
+
+@if (loading()) {
+  <div class="space-y-2">
+    @for (_ of [1,2,3]; track _) {
+      <div class="skeleton h-14"></div>
+    }
+  </div>
+} @else if (activeTab() === 'pending') {
+  @if (pending().length === 0) {
+    <div class="empty-state">
+      <span [innerHTML]="pendingIcon"></span>
+      <h3>لا توجد اشتراكات معلقة</h3>
+      <p>تمت مراجعة جميع الاشتراكات.</p>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>الطالب</th>
+            <th>الخطة</th>
+            <th>المبلغ</th>
+            <th>رقم المعاملة</th>
+            <th>الإيصال</th>
+            <th class="hidden md:table-cell">تاريخ التقديم</th>
+            <th class="text-end">الإجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (sub of pending(); track sub.id) {
+            <tr>
+              <td class="text-[var(--color-text)] font-medium">{{ sub.user?.email || sub.userId }}</td>
+              <td>{{ sub.plan?.name || sub.planId }}</td>
+              <td>{{ sub.plan?.price | number:'1.2-2' }} $<br><span class="text-[var(--color-text-tertiary)] text-xs">{{ (sub.plan!.price * sdgRate()) | number:'1.2-2' }} ج.س.</span></td>
+              <td class="font-mono text-xs">{{ sub.paymentReference || '–' }}</td>
+              <td>
+                @if (sub.paymentReceipt) {
+                  <button type="button" (click)="showReceipt(sub.paymentReceipt!)" class="link text-xs">عرض الإيصال</button>
+                } @else {
+                  <span class="text-[var(--color-text-tertiary)]">–</span>
+                }
+              </td>
+              <td class="hidden md:table-cell text-[var(--color-text-tertiary)] text-xs">{{ sub.createdAt | date }}</td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-success me-2" [disabled]="processing() === sub.id" (click)="approve(sub.id)">موافقة</button>
+                <button type="button" class="btn btn-sm btn-danger" [disabled]="processing() === sub.id" (click)="openReject(sub)">رفض</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+} @else {
+  @if (cancellationRequests().length === 0) {
+    <div class="empty-state">
+      <span [innerHTML]="cancelIcon"></span>
+      <h3>لا توجد طلبات إلغاء</h3>
+      <p>جميع الاشتراكات نشطة.</p>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>الطالب</th>
+            <th>الخطة</th>
+            <th>سبب الإلغاء</th>
+            <th>صاحب الحساب</th>
+            <th>رقم الحساب</th>
+            <th class="hidden md:table-cell">تاريخ الطلب</th>
+            <th class="text-end">الإجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (sub of cancellationRequests(); track sub.id) {
+            <tr>
+              <td class="text-[var(--color-text)] font-medium">{{ sub.user?.fullName || sub.user?.email || sub.userId }}</td>
+              <td>{{ sub.plan?.name || sub.planId }}</td>
+              <td class="max-w-[200px] truncate text-xs" [title]="sub.cancellationReason">{{ sub.cancellationReason || '–' }}</td>
+              <td class="text-xs">{{ sub.refundAccountHolderName || '–' }}</td>
+              <td class="font-mono text-xs">{{ sub.refundAccountNumber || '–' }}</td>
+              <td class="hidden md:table-cell text-[var(--color-text-tertiary)] text-xs">{{ sub.updatedAt | date }}</td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-warning me-2" [disabled]="processing() === sub.id" (click)="openCancelReview(sub)">مراجعة</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}
+
+@if (receiptUrl()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="closeReceipt()">
+    <div class="relative max-w-lg w-full bg-[var(--color-surface)] rounded-xl shadow-2xl overflow-hidden" (click)="$event.stopPropagation()">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)]">
+        <h2 class="text-sm font-semibold">الإيصال</h2>
+        <button type="button" (click)="closeReceipt()" class="btn btn-ghost btn-sm p-1 leading-none text-lg">&times;</button>
+      </div>
+      <div class="p-4">
+        <img [src]="receiptUrl()" alt="إيصال الدفع" class="w-full rounded-lg" />
+      </div>
+    </div>
+  </div>
+}
+
+@if (rejectTarget()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="cancelReject()">
+    <div class="relative max-w-md w-full bg-[var(--color-surface)] rounded-xl shadow-2xl overflow-hidden" (click)="$event.stopPropagation()">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)]">
+        <h2 class="text-sm font-semibold">رفض الاشتراك</h2>
+        <button type="button" (click)="cancelReject()" class="btn btn-ghost btn-sm p-1 leading-none text-lg">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <p class="text-sm text-[var(--color-text-secondary)]">الطالب: {{ rejectTarget()?.user?.email || rejectTarget()?.userId }}</p>
+        <p class="text-sm text-[var(--color-text-secondary)]">الخطة: {{ rejectTarget()?.plan?.name }}</p>
+        <div>
+          <label class="label">سبب الرفض</label>
+          <textarea [value]="rejectReason()" (input)="rejectReason.set($any($event.target).value)" rows="3" class="input w-full resize-none" placeholder="اذكر سبب الرفض (اختياري)"></textarea>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" class="btn btn-sm btn-danger" [disabled]="processing() === rejectTarget()?.id" (click)="confirmReject()">
+            {{ processing() === rejectTarget()?.id ? 'جارٍ...' : 'تأكيد الرفض' }}
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost" (click)="cancelReject()">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if (cancelReviewTarget()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="closeCancelReview()">
+    <div class="relative max-w-lg w-full bg-[var(--color-surface)] rounded-xl shadow-2xl overflow-hidden" (click)="$event.stopPropagation()">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)]">
+        <h2 class="text-sm font-semibold">مراجعة طلب إلغاء</h2>
+        <button type="button" (click)="closeCancelReview()" class="btn btn-ghost btn-sm p-1 leading-none text-lg">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="rounded-lg bg-[var(--color-surface-2)] p-3 text-sm leading-relaxed space-y-1">
+          <p><span class="font-medium">الطالب:</span> {{ cancelReviewTarget()?.user?.fullName || cancelReviewTarget()?.user?.email || cancelReviewTarget()?.userId }}</p>
+          <p><span class="font-medium">البريد:</span> {{ cancelReviewTarget()?.user?.email }}</p>
+          <p><span class="font-medium">الخطة:</span> {{ cancelReviewTarget()?.plan?.name }}</p>
+          <p><span class="font-medium">المبلغ:</span> {{ cancelReviewTarget()?.plan?.price | number:'1.2-2' }} $</p>
+          <p><span class="font-medium">سبب الإلغاء:</span> {{ cancelReviewTarget()?.cancellationReason }}</p>
+          <p><span class="font-medium">اسم صاحب الحساب:</span> {{ cancelReviewTarget()?.refundAccountHolderName }}</p>
+          <p><span class="font-medium">رقم حساب الاسترداد:</span> <span class="font-mono">{{ cancelReviewTarget()?.refundAccountNumber }}</span></p>
+        </div>
+
+        <div>
+          <label class="label">إرفاق إيصال استرداد المبلغ</label>
+          <label class="flex items-center gap-2 rounded-lg border border-dashed border-[var(--color-border)] p-3 cursor-pointer hover:border-[var(--color-primary)] transition-colors">
+            <input type="file" accept="image/*" (change)="onRefundReceiptSelected($event)" class="hidden" />
+            @if (cancelRefundReceipt()) {
+              <span class="flex-1 text-sm truncate text-[var(--color-text)]">تم اختيار الإيصال</span>
+              <span class="text-xs text-[var(--color-text-tertiary)]">{{ cancelRefundReceipt().length > 100 ? (cancelRefundReceipt().slice(0, 50) + '...') : 'مرفق' }}</span>
+            } @else {
+              <span class="flex-1 text-sm text-[var(--color-text-tertiary)]">اختر صورة الإيصال</span>
+            }
+          </label>
+        </div>
+
+        @if (cancelReviewError()) {
+          <p class="text-xs text-[var(--color-danger)]">{{ cancelReviewError() }}</p>
+        }
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" class="btn btn-sm btn-success" [disabled]="processing() === cancelReviewTarget()?.id || !cancelRefundReceipt()" (click)="approveCancellation()">
+            {{ processing() === cancelReviewTarget()?.id ? 'جارٍ...' : 'تأكيد الإلغاء واسترداد المبلغ' }}
+          </button>
+          <button type="button" class="btn btn-sm btn-danger" [disabled]="processing() === cancelReviewTarget()?.id" (click)="rejectCancellation()">
+            رفض الإلغاء
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost" (click)="closeCancelReview()">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
